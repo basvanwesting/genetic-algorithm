@@ -57,14 +57,20 @@ names a number, take that. Then, by kind:
   expectations need a justification in the PR body; unaffected paths must keep
   the same rng stream.
 - Supporting machinery: new pub items, new fields, widened signatures. Private
-  helpers stay private. `//` on private items, `///` only on public API.
+  helpers stay private. Comment style per the root CLAUDE.md (`///` only for
+  what users consume; `pub` config fields get `//`).
 - Anything outside scope: Cargo.lock regeneration, CI, CHANGELOG (the maintainer
   writes it at release), dependency changes.
 - Does the issue text match the code it cites?
 
 **PR that changes behaviour or adds surface** (seeded results change, new API,
 new platform, CI policy). Run the script anyway, then present the tradeoff
-plainly and let the maintainer decide before recommending.
+plainly and let the maintainer decide before recommending. When it adds
+something that looks like an obvious gap (a missing trait impl, a dropped type
+or option), first find out why it was missing: `git log -S'<pattern>'` and the
+CHANGELOG. A clean build does not make the gap accidental; a deliberate removal
+is a REJECT citing the commit or CHANGELOG line and its reason (PR #69 re-added
+the 64-bit `RangeAllele` impls dropped in d14e70d0).
 
 **Docs or CI PR.** Verify every claim against the code. No build needed unless
 it touches Cargo.toml or CI.
@@ -149,7 +155,3 @@ for weeks is finished here instead.
   misconfiguration.
 - The contributor asks good questions in issue bodies. Answer them; an active
   contributor acts on the answer.
-- Oct 2026: tachsin went quiet with five PRs on CHANGES; all five landed by
-  cherry-pick plus follow-up. The fresh-eyes review of an already approved PR
-  still found a behaviour change (#44 moved seeded float RangeScaled results by
-  1 ulp), so review the contributor's commit again, not just the follow-up.

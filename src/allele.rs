@@ -53,6 +53,9 @@ impl Allele for Tuple {
     }
 }
 
+// No impls for 64-bit and size integers (i64, u64, isize, usize, i128, u128), on purpose: they
+// don't convert losslessly to f64 for the genotype arithmetic, and a 64-bit range is not a
+// searchable space anyway
 /// Special Allele subtrait, used for [crate::genotype::RangeGenotype],
 /// [crate::genotype::MultiRangeGenotype]
 pub trait RangeAllele:

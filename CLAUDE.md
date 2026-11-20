@@ -1,103 +1,32 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Rust genetic algorithm library: Genotype (search space, `src/genotype/`), Fitness
+(search goal, `src/fitness/`), Strategy (search method: Evolve, HillClimb,
+Permutate, `src/strategy/`).
 
-## Common Development Commands
+[AGENTS.md](AGENTS.md) is the guide for external agents *using* the library
+(decision matrices, constructor reference, templates, gotchas). It ships with
+the crate, so keep it current when the public API changes.
 
-```bash
-# Build the project
-cargo build
-cargo build --release
+## Design decisions
 
-# Run all tests
-cargo test
+- `FitnessValue` is `isize`, not `f64`: staleness detection needs equality
+  checks on the best fitness score.
+- Genes mean something to the user. A gene never holds a value outside the
+  user's configured allele range: their fitness may not survive a value it did
+  not allow. And the user is never made to restate bounds in library terms:
+  when a configuration needs normalizing (Discrete with fractional bounds),
+  normalize once in `try_from`, so every consumer is right by construction. A
+  builder error is only for configurations with no valid reading (empty range).
+- Framework overhead is mostly Crossover; in practice Fitness dominates. Measure
+  with a reporter before optimizing the framework.
 
-# Run a specific test
-cargo test test_name
+## Conventions
 
-# Run tests with verbose output
-cargo test -- --nocapture
-
-# Run examples (in release mode for performance)
-cargo run --example evolve_nqueens --release
-cargo run --example hill_climb_nqueens --release
-cargo run --example permutate_knapsack --release
-
-# Run benchmarks
-cargo bench
-cargo bench bench_name
-
-# Generate documentation
-cargo doc --open
-
-# Check code without building
-cargo check
-
-# Format code
-cargo fmt
-
-# Lint code
-cargo clippy
-```
-
-## High-Level Architecture
-
-This is a Rust genetic algorithm library with three core abstractions:
-
-**AI agent guide**: See [AGENTS.md](AGENTS.md) for decision matrices, constructor
-parameter reference, copy-paste templates, and troubleshooting.
-
-### 1. **Genotype** (Search Space)
-Located in `src/genotype/`, defines the representation of solutions:
-- `BinaryGenotype`: Boolean alleles (Vec<bool>)
-- `ListGenotype<T>`: List of values from a fixed set of alleles
-- `UniqueGenotype<T>`: Positional permutation (swap-only mutation, default T = usize)
-- `RangeGenotype<T>`: Numeric values within a range (default f32)
-- `MultiListGenotype<T>`: Per-gene allele lists
-- `MultiUniqueGenotype<T>`: Multiple unique sets
-- `MultiRangeGenotype<T>`: Per-gene ranges with heterogeneous MutationType support
-
-### 2. **Fitness** (Search Goal)
-Located in `src/fitness/`, evaluates chromosome quality:
-- Trait `Fitness` with method `calculate_for_chromosome()`
-- Returns `FitnessValue` (isize, not f64! — isize enables equality checks for staleness detection) to be maximized or minimized
-- Can be parallelized with `with_par_fitness()`
-- Cache wrapper available for expensive fitness calculations
-
-### 3. **Strategy** (Search Method)
-Located in `src/strategy/`, implements the search algorithm:
-
-#### **Evolve** (`src/strategy/evolve/`)
-Classical genetic algorithm with:
-- **Select**: Tournament or Elite selection to choose parents
-- **Crossover**: Uniform, SinglePoint, MultiPoint, etc. to combine parents
-- **Mutate**: SingleGene, MultiGene with configurable rates
-- **Extensions**: MassExtinction, MassGenesis, MassDegeneration for diversity management
-
-#### **HillClimb** (`src/strategy/hill_climb/`)
-Local search when crossover is inefficient:
-- Variants: Stochastic, SteepestAscent
-- Works with neighbor generation instead of crossover
-
-#### **Permutate** (`src/strategy/permutate/`)
-Exhaustive search for small spaces with 100% guarantee
-
-## Key Design Patterns
-
-1. **Builder Pattern**: All major components use builders for configuration
-2. **Trait-based Architecture**: Core behaviors defined as traits (Genotype, Fitness, Select, Crossover, Mutate)
-3. **Parallelization**: Built on rayon for automatic parallelization
-4. **Reporter Pattern**: Strategies accept reporters for monitoring progress
-
-## Testing Approach
-
-- Integration tests in `tests/` directory organized by module
-- Use `.with_rng_seed_from_u64(0)` for deterministic test results
-- Benchmarks in `benches/` using criterion
-- Examples serve as both documentation and integration tests
-
-## Performance Considerations
-
-- Use `with_par_fitness()` for expensive fitness calculations
-- Monitor with reporters to identify bottlenecks (fitness vs framework overhead)
-- Framework overhead is mostly Crossover; practical overhead is mostly Fitness
+- `//` comments by default; `///` only for documentation users actually consume
+  (builder `with_*` methods, strategy top-level docs with usage examples).
+  Private methods, implementation notes and struct fields get `//`, also `pub`
+  config fields: users reach those through builders, so rustdoc on them only
+  clutters the public surface.
+- Tests use `.with_rng_seed_from_u64(0)` for deterministic results.
+- Run examples with `--release`; debug builds are too slow to judge them.
